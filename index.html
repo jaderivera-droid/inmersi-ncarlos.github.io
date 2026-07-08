@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Análisis de Datos · Inmersión Digital</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script>
+  // Respaldo: si el CDN principal de Chart.js no cargó, se intenta una alternativa.
+  if (typeof Chart === 'undefined') {
+    document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>');
+  }
+  if (typeof ChartDataLabels === 'undefined') {
+    document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"><\/script>');
+  }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          brand: {
+            DEFAULT: '#3B82F6',
+            navy: '#1E40AF',
+            deep: '#152a63',
+            sky: '#93C5FD',
+          }
+        },
+        fontFamily: {
+          display: ['Sora', 'sans-serif'],
+          body: ['Inter', 'sans-serif'],
+        }
+      }
+    }
+  }
+</script>
+<style>
+  html { scroll-behavior: smooth; }
+  body { font-family: 'Inter', sans-serif; }
+  h1, h2, h3, .font-display { font-family: 'Sora', sans-serif; }
+
+  /* Hero background: subtle dotted grid + radial glow in brand blues */
+  .hero-bg {
+    background-color: #0f2455;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(59,130,246,0.35), transparent 45%),
+      radial-gradient(circle at 85% 15%, rgba(147,197,253,0.25), transparent 40%),
+      radial-gradient(circle at 50% 100%, rgba(30,64,175,0.55), transparent 55%),
+      radial-gradient(circle, rgba(255,255,255,0.10) 1px, transparent 1.4px);
+    background-size: auto, auto, auto, 26px 26px;
+  }
+
+  .card-hover { transition: transform .35s cubic-bezier(.2,.7,.3,1), box-shadow .35s ease, border-color .35s ease; }
+  .card-hover:hover { transform: translateY(-6px); box-shadow: 0 20px 45px -18px rgba(30,64,175,0.45); border-color: #3B82F6; }
+
+  .modal-enter { animation: modalIn .28s ease forwards; }
+  @keyframes modalIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #93C5FD; border-radius: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  select.filter-select {
+    -webkit-appearance: none; appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E40AF' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right .65rem center; background-size: 16px;
+  }
+
+  .chart-card { transition: box-shadow .25s ease; }
+  .chart-card:hover { box-shadow: 0 10px 30px -12px rgba(30,64,175,0.25); }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-body antialiased">
+
+<!-- ======================= PANTALLA PRINCIPAL ======================= -->
+<main id="home" class="min-h-screen hero-bg flex flex-col">
+
+  <div class="flex-1 flex flex-col items-center justify-center px-6 py-20 text-center">
+    <span class="inline-flex items-center gap-2 text-brand-sky/90 text-xs md:text-sm font-semibold tracking-[0.25em] uppercase mb-6 border border-white/15 rounded-full px-4 py-1.5 bg-white/5 backdrop-blur-sm">
+      Estudio Nacional · <span id="total-encuestas">—</span> encuestados
+    </span>
+    <h1 class="font-display text-4xl sm:text-5xl md:text-6xl font-extrabold text-white tracking-tight leading-tight">
+      Análisis de Datos
+    </h1>
+    <p class="mt-4 text-lg md:text-xl text-blue-100/90 font-medium">
+      Clase: Inmersión Digital
+    </p>
+    <p class="mt-6 max-w-xl text-sm md:text-base text-blue-100/60">
+      Selecciona un tópico para explorar los resultados de la encuesta con filtros dinámicos por género y edad.
+    </p>
+  </div>
+
+  <!-- Tarjetas -->
+  <div class="px-6 md:px-12 pb-20 -mt-6">
+    <div id="cards-grid" class="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-5 md:gap-6">
+      <!-- Cards inyectadas por JS -->
+    </div>
+  </div>
+</main>
+
+<!-- ======================= MODAL ======================= -->
+<div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm items-start justify-center overflow-y-auto py-6 px-3 md:px-6">
+  <div id="modal-panel" class="modal-enter w-full max-w-6xl bg-slate-50 rounded-2xl shadow-2xl overflow-hidden">
+
+    <!-- Barra superior del modal -->
+    <div class="sticky top-0 z-20 bg-gradient-to-r from-brand-navy to-brand text-white px-5 md:px-8 py-5">
+      <div class="flex items-center gap-4">
+        <button id="btn-back" class="shrink-0 flex items-center justify-center w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 transition" aria-label="Volver">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5">
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
+        </button>
+        <div>
+          <p class="text-[11px] uppercase tracking-[0.2em] text-blue-100/70 font-semibold">Análisis de Datos</p>
+          <h2 id="modal-title" class="font-display text-xl md:text-2xl font-bold leading-tight"></h2>
+        </div>
+      </div>
+
+      <!-- Panel de control / filtros -->
+      <div class="mt-5 flex flex-wrap items-center gap-3 bg-white/10 rounded-xl px-4 py-3 border border-white/10">
+        <span class="text-xs font-semibold uppercase tracking-wide text-blue-100/80 flex items-center gap-1.5">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18M6 12h12M10 20h4"/></svg>
+          Filtros
+        </span>
+
+        <select id="filter-genero" class="filter-select text-sm font-medium bg-white text-slate-700 rounded-lg pl-3 pr-8 py-2 border-0 focus:ring-2 focus:ring-white outline-none">
+          <option value="all">Género: Todos</option>
+        </select>
+
+        <select id="filter-edad" class="filter-select text-sm font-medium bg-white text-slate-700 rounded-lg pl-3 pr-8 py-2 border-0 focus:ring-2 focus:ring-white outline-none">
+          <option value="all">Edad: Todas</option>
+        </select>
+
+        <span id="filter-count" class="ml-auto text-xs font-semibold text-blue-100/90 bg-white/10 rounded-full px-3 py-1.5"></span>
+      </div>
+    </div>
+
+    <!-- Preguntas + gráficos -->
+    <div id="modal-questions" class="p-5 md:p-8 grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-6">
+      <!-- Inyectado por JS -->
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   DATOS DE LA ENCUESTA (agregados y anonimizados)
+   ============================================================ */
+const SURVEY_DATA = {"meta": {"total": 1004, "genders": ["Hombre", "Mujer"], "ages": ["18 - 25", "26 - 35", "36 - 45", "46 - 55", "55 - 65"]}, "topics": {"socio": {"title": "Datos Sociodemográficos y Económicos", "questions": {"edad": {"text": "¿Cuál es su edad?", "labels": ["26 - 35", "36 - 45", "18 - 25", "55 - 65", "46 - 55"], "data": {"Hombre|18 - 25": {"26 - 35": 0, "36 - 45": 0, "18 - 25": 88, "55 - 65": 0, "46 - 55": 0}, "Hombre|26 - 35": {"26 - 35": 168, "36 - 45": 0, "18 - 25": 0, "55 - 65": 0, "46 - 55": 0}, "Hombre|36 - 45": {"26 - 35": 0, "36 - 45": 120, "18 - 25": 0, "55 - 65": 0, "46 - 55": 0}, "Hombre|46 - 55": {"26 - 35": 0, "36 - 45": 0, "18 - 25": 0, "55 - 65": 0, "46 - 55": 8}, "Hombre|55 - 65": {"26 - 35": 0, "36 - 45": 0, "18 - 25": 0, "55 - 65": 16, "46 - 55": 0}, "Hombre|all": {"26 - 35": 168, "36 - 45": 120, "18 - 25": 88, "55 - 65": 16, "46 - 55": 8}, "Mujer|18 - 25": {"26 - 35": 0, "36 - 45": 0, "18 - 25": 184, "55 - 65": 0, "46 - 55": 0}, "Mujer|26 - 35": {"26 - 35": 184, "36 - 45": 0, "18 - 25": 0, "55 - 65": 0, "46 - 55": 0}, "Mujer|36 - 45": {"26 - 35": 0, "36 - 45": 176, "18 - 25": 0, "55 - 65": 0, "46 - 55": 0}, "Mujer|46 - 55": {"26 - 35": 0, "36 - 45": 0, "18 - 25": 0, "55 - 65": 0, "46 - 55": 32}, "Mujer|55 - 65": {"26 - 35": 0, "36 - 45": 0, "18 - 25": 0, "55 - 65": 28, "46 - 55": 0}, "Mujer|all": {"26 - 35": 184, "36 - 45": 176, "18 - 25": 184, "55 - 65": 28, "46 - 55": 32}, "all|18 - 25": {"26 - 35": 0, "36 - 45": 0, "18 - 25": 272, "55 - 65": 0, "46 - 55": 0}, "all|26 - 35": {"26 - 35": 352, "36 - 45": 0, "18 - 25": 0, "55 - 65": 0, "46 - 55": 0}, "all|36 - 45": {"26 - 35": 0, "36 - 45": 296, "18 - 25": 0, "55 - 65": 0, "46 - 55": 0}, "all|46 - 55": {"26 - 35": 0, "36 - 45": 0, "18 - 25": 0, "55 - 65": 0, "46 - 55": 40}, "all|55 - 65": {"26 - 35": 0, "36 - 45": 0, "18 - 25": 0, "55 - 65": 44, "46 - 55": 0}, "all|all": {"26 - 35": 352, "36 - 45": 296, "18 - 25": 272, "55 - 65": 44, "46 - 55": 40}}}, "genero": {"text": "¿Cuál es su género?", "labels": ["Mujer", "Hombre"], "data": {"Hombre|18 - 25": {"Mujer": 0, "Hombre": 88}, "Hombre|26 - 35": {"Mujer": 0, "Hombre": 168}, "Hombre|36 - 45": {"Mujer": 0, "Hombre": 120}, "Hombre|46 - 55": {"Mujer": 0, "Hombre": 8}, "Hombre|55 - 65": {"Mujer": 0, "Hombre": 16}, "Hombre|all": {"Mujer": 0, "Hombre": 400}, "Mujer|18 - 25": {"Mujer": 184, "Hombre": 0}, "Mujer|26 - 35": {"Mujer": 184, "Hombre": 0}, "Mujer|36 - 45": {"Mujer": 176, "Hombre": 0}, "Mujer|46 - 55": {"Mujer": 32, "Hombre": 0}, "Mujer|55 - 65": {"Mujer": 28, "Hombre": 0}, "Mujer|all": {"Mujer": 604, "Hombre": 0}, "all|18 - 25": {"Mujer": 184, "Hombre": 88}, "all|26 - 35": {"Mujer": 184, "Hombre": 168}, "all|36 - 45": {"Mujer": 176, "Hombre": 120}, "all|46 - 55": {"Mujer": 32, "Hombre": 8}, "all|55 - 65": {"Mujer": 28, "Hombre": 16}, "all|all": {"Mujer": 604, "Hombre": 400}}}, "situacion": {"text": "¿Cuál de estos enunciados refleja mejor su situación socioeconómica?", "labels": ["Nivel medio (C)", "Nivel medio-bajo (D)", "Nivel alto (AB)"], "data": {"Hombre|18 - 25": {"Nivel medio (C)": 28, "Nivel medio-bajo (D)": 36, "Nivel alto (AB)": 24}, "Hombre|26 - 35": {"Nivel medio (C)": 60, "Nivel medio-bajo (D)": 72, "Nivel alto (AB)": 28}, "Hombre|36 - 45": {"Nivel medio (C)": 72, "Nivel medio-bajo (D)": 36, "Nivel alto (AB)": 12}, "Hombre|46 - 55": {"Nivel medio (C)": 8, "Nivel medio-bajo (D)": 0, "Nivel alto (AB)": 0}, "Hombre|55 - 65": {"Nivel medio (C)": 12, "Nivel medio-bajo (D)": 4, "Nivel alto (AB)": 0}, "Hombre|all": {"Nivel medio (C)": 180, "Nivel medio-bajo (D)": 148, "Nivel alto (AB)": 64}, "Mujer|18 - 25": {"Nivel medio (C)": 80, "Nivel medio-bajo (D)": 84, "Nivel alto (AB)": 20}, "Mujer|26 - 35": {"Nivel medio (C)": 60, "Nivel medio-bajo (D)": 112, "Nivel alto (AB)": 8}, "Mujer|36 - 45": {"Nivel medio (C)": 84, "Nivel medio-bajo (D)": 76, "Nivel alto (AB)": 16}, "Mujer|46 - 55": {"Nivel medio (C)": 20, "Nivel medio-bajo (D)": 4, "Nivel alto (AB)": 8}, "Mujer|55 - 65": {"Nivel medio (C)": 20, "Nivel medio-bajo (D)": 0, "Nivel alto (AB)": 0}, "Mujer|all": {"Nivel medio (C)": 264, "Nivel medio-bajo (D)": 276, "Nivel alto (AB)": 52}, "all|18 - 25": {"Nivel medio (C)": 108, "Nivel medio-bajo (D)": 120, "Nivel alto (AB)": 44}, "all|26 - 35": {"Nivel medio (C)": 120, "Nivel medio-bajo (D)": 184, "Nivel alto (AB)": 36}, "all|36 - 45": {"Nivel medio (C)": 156, "Nivel medio-bajo (D)": 112, "Nivel alto (AB)": 28}, "all|46 - 55": {"Nivel medio (C)": 28, "Nivel medio-bajo (D)": 4, "Nivel alto (AB)": 8}, "all|55 - 65": {"Nivel medio (C)": 32, "Nivel medio-bajo (D)": 4, "Nivel alto (AB)": 0}, "all|all": {"Nivel medio (C)": 444, "Nivel medio-bajo (D)": 424, "Nivel alto (AB)": 116}}}, "ocupacion": {"text": "¿Cuál es su ocupación actual?", "labels": ["Trabaja tiempo completo", "Estudia y trabaja", "No trabaja", "Trabajo medio tiempo", "Trabajo ocasional", "Estudiante tiempo completo", "No estudia"], "data": {"Hombre|18 - 25": {"Trabaja tiempo completo": 28, "Estudia y trabaja": 32, "No trabaja": 8, "Trabajo medio tiempo": 4, "Trabajo ocasional": 0, "Estudiante tiempo completo": 16, "No estudia": 0}, "Hombre|26 - 35": {"Trabaja tiempo completo": 88, "Estudia y trabaja": 32, "No trabaja": 0, "Trabajo medio tiempo": 20, "Trabajo ocasional": 8, "Estudiante tiempo completo": 8, "No estudia": 4}, "Hombre|36 - 45": {"Trabaja tiempo completo": 96, "Estudia y trabaja": 0, "No trabaja": 4, "Trabajo medio tiempo": 8, "Trabajo ocasional": 12, "Estudiante tiempo completo": 0, "No estudia": 0}, "Hombre|46 - 55": {"Trabaja tiempo completo": 4, "Estudia y trabaja": 0, "No trabaja": 0, "Trabajo medio tiempo": 4, "Trabajo ocasional": 0, "Estudiante tiempo completo": 0, "No estudia": 0}, "Hombre|55 - 65": {"Trabaja tiempo completo": 12, "Estudia y trabaja": 0, "No trabaja": 4, "Trabajo medio tiempo": 0, "Trabajo ocasional": 0, "Estudiante tiempo completo": 0, "No estudia": 0}, "Hombre|all": {"Trabaja tiempo completo": 228, "Estudia y trabaja": 64, "No trabaja": 16, "Trabajo medio tiempo": 36, "Trabajo ocasional": 20, "Estudiante tiempo completo": 24, "No estudia": 4}, "Mujer|18 - 25": {"Trabaja tiempo completo": 36, "Estudia y trabaja": 64, "No trabaja": 12, "Trabajo medio tiempo": 8, "Trabajo ocasional": 16, "Estudiante tiempo completo": 44, "No estudia": 4}, "Mujer|26 - 35": {"Trabaja tiempo completo": 72, "Estudia y trabaja": 28, "No trabaja": 48, "Trabajo medio tiempo": 16, "Trabajo ocasional": 12, "Estudiante tiempo completo": 4, "No estudia": 0}, "Mujer|36 - 45": {"Trabaja tiempo completo": 56, "Estudia y trabaja": 16, "No trabaja": 40, "Trabajo medio tiempo": 28, "Trabajo ocasional": 32, "Estudiante tiempo completo": 4, "No estudia": 0}, "Mujer|46 - 55": {"Trabaja tiempo completo": 8, "Estudia y trabaja": 4, "No trabaja": 8, "Trabajo medio tiempo": 8, "Trabajo ocasional": 4, "Estudiante tiempo completo": 0, "No estudia": 0}, "Mujer|55 - 65": {"Trabaja tiempo completo": 4, "Estudia y trabaja": 0, "No trabaja": 8, "Trabajo medio tiempo": 4, "Trabajo ocasional": 4, "Estudiante tiempo completo": 0, "No estudia": 0}, "Mujer|all": {"Trabaja tiempo completo": 176, "Estudia y trabaja": 112, "No trabaja": 116, "Trabajo medio tiempo": 64, "Trabajo ocasional": 68, "Estudiante tiempo completo": 52, "No estudia": 4}, "all|18 - 25": {"Trabaja tiempo completo": 64, "Estudia y trabaja": 96, "No trabaja": 20, "Trabajo medio tiempo": 12, "Trabajo ocasional": 16, "Estudiante tiempo completo": 60, "No estudia": 4}, "all|26 - 35": {"Trabaja tiempo completo": 160, "Estudia y trabaja": 60, "No trabaja": 48, "Trabajo medio tiempo": 36, "Trabajo ocasional": 20, "Estudiante tiempo completo": 12, "No estudia": 4}, "all|36 - 45": {"Trabaja tiempo completo": 152, "Estudia y trabaja": 16, "No trabaja": 44, "Trabajo medio tiempo": 36, "Trabajo ocasional": 44, "Estudiante tiempo completo": 4, "No estudia": 0}, "all|46 - 55": {"Trabaja tiempo completo": 12, "Estudia y trabaja": 4, "No trabaja": 8, "Trabajo medio tiempo": 12, "Trabajo ocasional": 4, "Estudiante tiempo completo": 0, "No estudia": 0}, "all|55 - 65": {"Trabaja tiempo completo": 16, "Estudia y trabaja": 0, "No trabaja": 12, "Trabajo medio tiempo": 4, "Trabajo ocasional": 4, "Estudiante tiempo completo": 0, "No estudia": 0}, "all|all": {"Trabaja tiempo completo": 404, "Estudia y trabaja": 176, "No trabaja": 132, "Trabajo medio tiempo": 100, "Trabajo ocasional": 88, "Estudiante tiempo completo": 76, "No estudia": 8}}}}}, "celular": {"title": "Uso del Celular y Hábitos Tecnológicos", "questions": {"tiempo": {"text": "¿Cuánto tiempo cree que pasa usando su celular al día?", "labels": ["Entre 4 y 6 horas", "Entre 2 y 4 horas", "Más de 6 horas", "Menos de 2 horas"], "data": {"Hombre|18 - 25": {"Entre 4 y 6 horas": 44, "Entre 2 y 4 horas": 20, "Más de 6 horas": 20, "Menos de 2 horas": 4}, "Hombre|26 - 35": {"Entre 4 y 6 horas": 40, "Entre 2 y 4 horas": 60, "Más de 6 horas": 40, "Menos de 2 horas": 20}, "Hombre|36 - 45": {"Entre 4 y 6 horas": 32, "Entre 2 y 4 horas": 52, "Más de 6 horas": 28, "Menos de 2 horas": 8}, "Hombre|46 - 55": {"Entre 4 y 6 horas": 0, "Entre 2 y 4 horas": 0, "Más de 6 horas": 4, "Menos de 2 horas": 4}, "Hombre|55 - 65": {"Entre 4 y 6 horas": 8, "Entre 2 y 4 horas": 8, "Más de 6 horas": 0, "Menos de 2 horas": 0}, "Hombre|all": {"Entre 4 y 6 horas": 124, "Entre 2 y 4 horas": 140, "Más de 6 horas": 92, "Menos de 2 horas": 36}, "Mujer|18 - 25": {"Entre 4 y 6 horas": 84, "Entre 2 y 4 horas": 44, "Más de 6 horas": 48, "Menos de 2 horas": 8}, "Mujer|26 - 35": {"Entre 4 y 6 horas": 76, "Entre 2 y 4 horas": 60, "Más de 6 horas": 32, "Menos de 2 horas": 12}, "Mujer|36 - 45": {"Entre 4 y 6 horas": 52, "Entre 2 y 4 horas": 44, "Más de 6 horas": 68, "Menos de 2 horas": 12}, "Mujer|46 - 55": {"Entre 4 y 6 horas": 12, "Entre 2 y 4 horas": 12, "Más de 6 horas": 8, "Menos de 2 horas": 0}, "Mujer|55 - 65": {"Entre 4 y 6 horas": 0, "Entre 2 y 4 horas": 4, "Más de 6 horas": 16, "Menos de 2 horas": 0}, "Mujer|all": {"Entre 4 y 6 horas": 224, "Entre 2 y 4 horas": 164, "Más de 6 horas": 172, "Menos de 2 horas": 32}, "all|18 - 25": {"Entre 4 y 6 horas": 128, "Entre 2 y 4 horas": 64, "Más de 6 horas": 68, "Menos de 2 horas": 12}, "all|26 - 35": {"Entre 4 y 6 horas": 116, "Entre 2 y 4 horas": 120, "Más de 6 horas": 72, "Menos de 2 horas": 32}, "all|36 - 45": {"Entre 4 y 6 horas": 84, "Entre 2 y 4 horas": 96, "Más de 6 horas": 96, "Menos de 2 horas": 20}, "all|46 - 55": {"Entre 4 y 6 horas": 12, "Entre 2 y 4 horas": 12, "Más de 6 horas": 12, "Menos de 2 horas": 4}, "all|55 - 65": {"Entre 4 y 6 horas": 8, "Entre 2 y 4 horas": 12, "Más de 6 horas": 16, "Menos de 2 horas": 0}, "all|all": {"Entre 4 y 6 horas": 348, "Entre 2 y 4 horas": 304, "Más de 6 horas": 264, "Menos de 2 horas": 68}}}, "dependiente": {"text": "¿Usted se considera una persona dependiente del celular?", "labels": ["Tal vez", "No", "Si", "No lo se"], "data": {"Hombre|18 - 25": {"Tal vez": 48, "No": 16, "Si": 24, "No lo se": 0}, "Hombre|26 - 35": {"Tal vez": 60, "No": 40, "Si": 60, "No lo se": 0}, "Hombre|36 - 45": {"Tal vez": 52, "No": 44, "Si": 24, "No lo se": 0}, "Hombre|46 - 55": {"Tal vez": 0, "No": 4, "Si": 4, "No lo se": 0}, "Hombre|55 - 65": {"Tal vez": 4, "No": 12, "Si": 0, "No lo se": 0}, "Hombre|all": {"Tal vez": 164, "No": 116, "Si": 112, "No lo se": 0}, "Mujer|18 - 25": {"Tal vez": 84, "No": 32, "Si": 44, "No lo se": 24}, "Mujer|26 - 35": {"Tal vez": 88, "No": 44, "Si": 36, "No lo se": 12}, "Mujer|36 - 45": {"Tal vez": 64, "No": 64, "Si": 48, "No lo se": 0}, "Mujer|46 - 55": {"Tal vez": 24, "No": 4, "Si": 4, "No lo se": 0}, "Mujer|55 - 65": {"Tal vez": 4, "No": 12, "Si": 4, "No lo se": 0}, "Mujer|all": {"Tal vez": 264, "No": 156, "Si": 136, "No lo se": 36}, "all|18 - 25": {"Tal vez": 132, "No": 48, "Si": 68, "No lo se": 24}, "all|26 - 35": {"Tal vez": 148, "No": 84, "Si": 96, "No lo se": 12}, "all|36 - 45": {"Tal vez": 116, "No": 108, "Si": 72, "No lo se": 0}, "all|46 - 55": {"Tal vez": 24, "No": 8, "Si": 8, "No lo se": 0}, "all|55 - 65": {"Tal vez": 8, "No": 24, "Si": 4, "No lo se": 0}, "all|all": {"Tal vez": 428, "No": 272, "Si": 248, "No lo se": 36}}}, "ansiedad": {"text": "¿Ha sentido ansiedad o preocupación cuando no tiene el celular a mano?", "labels": ["Algunas veces", "Rara vez", "Nunca", "Sí, muchas veces"], "data": {"Hombre|18 - 25": {"Algunas veces": 36, "Rara vez": 24, "Nunca": 8, "Sí, muchas veces": 20}, "Hombre|26 - 35": {"Algunas veces": 64, "Rara vez": 48, "Nunca": 20, "Sí, muchas veces": 28}, "Hombre|36 - 45": {"Algunas veces": 64, "Rara vez": 28, "Nunca": 16, "Sí, muchas veces": 12}, "Hombre|46 - 55": {"Algunas veces": 4, "Rara vez": 4, "Nunca": 0, "Sí, muchas veces": 0}, "Hombre|55 - 65": {"Algunas veces": 4, "Rara vez": 8, "Nunca": 0, "Sí, muchas veces": 4}, "Hombre|all": {"Algunas veces": 172, "Rara vez": 112, "Nunca": 44, "Sí, muchas veces": 64}, "Mujer|18 - 25": {"Algunas veces": 76, "Rara vez": 56, "Nunca": 16, "Sí, muchas veces": 36}, "Mujer|26 - 35": {"Algunas veces": 88, "Rara vez": 40, "Nunca": 40, "Sí, muchas veces": 12}, "Mujer|36 - 45": {"Algunas veces": 84, "Rara vez": 60, "Nunca": 24, "Sí, muchas veces": 8}, "Mujer|46 - 55": {"Algunas veces": 12, "Rara vez": 16, "Nunca": 0, "Sí, muchas veces": 4}, "Mujer|55 - 65": {"Algunas veces": 4, "Rara vez": 4, "Nunca": 8, "Sí, muchas veces": 4}, "Mujer|all": {"Algunas veces": 264, "Rara vez": 176, "Nunca": 88, "Sí, muchas veces": 64}, "all|18 - 25": {"Algunas veces": 112, "Rara vez": 80, "Nunca": 24, "Sí, muchas veces": 56}, "all|26 - 35": {"Algunas veces": 152, "Rara vez": 88, "Nunca": 60, "Sí, muchas veces": 40}, "all|36 - 45": {"Algunas veces": 148, "Rara vez": 88, "Nunca": 40, "Sí, muchas veces": 20}, "all|46 - 55": {"Algunas veces": 16, "Rara vez": 20, "Nunca": 0, "Sí, muchas veces": 4}, "all|55 - 65": {"Algunas veces": 8, "Rara vez": 12, "Nunca": 8, "Sí, muchas veces": 8}, "all|all": {"Algunas veces": 436, "Rara vez": 288, "Nunca": 132, "Sí, muchas veces": 128}}}, "quitado": {"text": "¿Qué siente que le ha quitado más el uso excesivo del celular?", "labels": ["Convivencia con otras personas", "Tiempo", "Atención", "Sueño", "Nada importante"], "data": {"Hombre|18 - 25": {"Convivencia con otras personas": 32, "Tiempo": 28, "Atención": 12, "Sueño": 4, "Nada importante": 12}, "Hombre|26 - 35": {"Convivencia con otras personas": 36, "Tiempo": 48, "Atención": 40, "Sueño": 20, "Nada importante": 16}, "Hombre|36 - 45": {"Convivencia con otras personas": 48, "Tiempo": 28, "Atención": 32, "Sueño": 12, "Nada importante": 0}, "Hombre|46 - 55": {"Convivencia con otras personas": 8, "Tiempo": 0, "Atención": 0, "Sueño": 0, "Nada importante": 0}, "Hombre|55 - 65": {"Convivencia con otras personas": 4, "Tiempo": 4, "Atención": 8, "Sueño": 0, "Nada importante": 0}, "Hombre|all": {"Convivencia con otras personas": 128, "Tiempo": 108, "Atención": 92, "Sueño": 36, "Nada importante": 28}, "Mujer|18 - 25": {"Convivencia con otras personas": 64, "Tiempo": 44, "Atención": 32, "Sueño": 36, "Nada importante": 8}, "Mujer|26 - 35": {"Convivencia con otras personas": 56, "Tiempo": 48, "Atención": 28, "Sueño": 28, "Nada importante": 20}, "Mujer|36 - 45": {"Convivencia con otras personas": 56, "Tiempo": 40, "Atención": 24, "Sueño": 48, "Nada importante": 8}, "Mujer|46 - 55": {"Convivencia con otras personas": 16, "Tiempo": 16, "Atención": 0, "Sueño": 0, "Nada importante": 0}, "Mujer|55 - 65": {"Convivencia con otras personas": 8, "Tiempo": 8, "Atención": 4, "Sueño": 0, "Nada importante": 0}, "Mujer|all": {"Convivencia con otras personas": 200, "Tiempo": 156, "Atención": 88, "Sueño": 112, "Nada importante": 36}, "all|18 - 25": {"Convivencia con otras personas": 96, "Tiempo": 72, "Atención": 44, "Sueño": 40, "Nada importante": 20}, "all|26 - 35": {"Convivencia con otras personas": 92, "Tiempo": 96, "Atención": 68, "Sueño": 48, "Nada importante": 36}, "all|36 - 45": {"Convivencia con otras personas": 104, "Tiempo": 68, "Atención": 56, "Sueño": 60, "Nada importante": 8}, "all|46 - 55": {"Convivencia con otras personas": 24, "Tiempo": 16, "Atención": 0, "Sueño": 0, "Nada importante": 0}, "all|55 - 65": {"Convivencia con otras personas": 12, "Tiempo": 12, "Atención": 12, "Sueño": 0, "Nada importante": 0}, "all|all": {"Convivencia con otras personas": 328, "Tiempo": 264, "Atención": 180, "Sueño": 148, "Nada importante": 64}}}}}, "mundial": {"title": "Percepciones sobre el Mundial de Fútbol", "questions": {"une": {"text": "¿Qué evento o afición cree que une más a los hondureños?", "labels": ["El fútbol", "La familia", "La religión", "Ninguna de las anteriores", "La Política"], "data": {"Hombre|18 - 25": {"El fútbol": 24, "La familia": 48, "La religión": 4, "Ninguna de las anteriores": 8, "La Política": 4}, "Hombre|26 - 35": {"El fútbol": 140, "La familia": 12, "La religión": 4, "Ninguna de las anteriores": 0, "La Política": 4}, "Hombre|36 - 45": {"El fútbol": 104, "La familia": 4, "La religión": 4, "Ninguna de las anteriores": 8, "La Política": 0}, "Hombre|46 - 55": {"El fútbol": 8, "La familia": 0, "La religión": 0, "Ninguna de las anteriores": 0, "La Política": 0}, "Hombre|55 - 65": {"El fútbol": 16, "La familia": 0, "La religión": 0, "Ninguna de las anteriores": 0, "La Política": 0}, "Hombre|all": {"El fútbol": 292, "La familia": 64, "La religión": 12, "Ninguna de las anteriores": 16, "La Política": 8}, "Mujer|18 - 25": {"El fútbol": 84, "La familia": 68, "La religión": 20, "Ninguna de las anteriores": 8, "La Política": 4}, "Mujer|26 - 35": {"El fútbol": 88, "La familia": 60, "La religión": 12, "Ninguna de las anteriores": 20, "La Política": 0}, "Mujer|36 - 45": {"El fútbol": 136, "La familia": 28, "La religión": 8, "Ninguna de las anteriores": 0, "La Política": 4}, "Mujer|46 - 55": {"El fútbol": 28, "La familia": 4, "La religión": 0, "Ninguna de las anteriores": 0, "La Política": 0}, "Mujer|55 - 65": {"El fútbol": 16, "La familia": 4, "La religión": 0, "Ninguna de las anteriores": 0, "La Política": 0}, "Mujer|all": {"El fútbol": 352, "La familia": 164, "La religión": 40, "Ninguna de las anteriores": 28, "La Política": 8}, "all|18 - 25": {"El fútbol": 108, "La familia": 116, "La religión": 24, "Ninguna de las anteriores": 16, "La Política": 8}, "all|26 - 35": {"El fútbol": 228, "La familia": 72, "La religión": 16, "Ninguna de las anteriores": 20, "La Política": 4}, "all|36 - 45": {"El fútbol": 240, "La familia": 32, "La religión": 12, "Ninguna de las anteriores": 8, "La Política": 4}, "all|46 - 55": {"El fútbol": 36, "La familia": 4, "La religión": 0, "Ninguna de las anteriores": 0, "La Política": 0}, "all|55 - 65": {"El fútbol": 32, "La familia": 4, "La religión": 0, "Ninguna de las anteriores": 0, "La Política": 0}, "all|all": {"El fútbol": 644, "La familia": 228, "La religión": 52, "Ninguna de las anteriores": 44, "La Política": 16}}}, "sacrificio": {"text": "¿Qué sacrificio estaría dispuesto a hacer para poder ir presencialmente a un partido o verlo?", "labels": ["Nada / No podría", "Otro", "Trabajar más / horas extra", "Ahorrar dinero", "Viajar / Sacar visa", "Pedir permiso o vacaciones", "Vender algo / Pedir préstamo", "Participar en sorteos/concursos"], "data": {"Hombre|18 - 25": {"Nada / No podría": 40, "Otro": 16, "Trabajar más / horas extra": 12, "Ahorrar dinero": 8, "Viajar / Sacar visa": 0, "Pedir permiso o vacaciones": 8, "Vender algo / Pedir préstamo": 0, "Participar en sorteos/concursos": 4}, "Hombre|26 - 35": {"Nada / No podría": 48, "Otro": 52, "Trabajar más / horas extra": 20, "Ahorrar dinero": 8, "Viajar / Sacar visa": 8, "Pedir permiso o vacaciones": 8, "Vender algo / Pedir préstamo": 12, "Participar en sorteos/concursos": 4}, "Hombre|36 - 45": {"Nada / No podría": 40, "Otro": 24, "Trabajar más / horas extra": 20, "Ahorrar dinero": 0, "Viajar / Sacar visa": 12, "Pedir permiso o vacaciones": 16, "Vender algo / Pedir préstamo": 4, "Participar en sorteos/concursos": 4}, "Hombre|46 - 55": {"Nada / No podría": 8, "Otro": 0, "Trabajar más / horas extra": 0, "Ahorrar dinero": 0, "Viajar / Sacar visa": 0, "Pedir permiso o vacaciones": 0, "Vender algo / Pedir préstamo": 0, "Participar en sorteos/concursos": 0}, "Hombre|55 - 65": {"Nada / No podría": 0, "Otro": 16, "Trabajar más / horas extra": 0, "Ahorrar dinero": 0, "Viajar / Sacar visa": 0, "Pedir permiso o vacaciones": 0, "Vender algo / Pedir préstamo": 0, "Participar en sorteos/concursos": 0}, "Hombre|all": {"Nada / No podría": 136, "Otro": 108, "Trabajar más / horas extra": 52, "Ahorrar dinero": 16, "Viajar / Sacar visa": 20, "Pedir permiso o vacaciones": 32, "Vender algo / Pedir préstamo": 16, "Participar en sorteos/concursos": 12}, "Mujer|18 - 25": {"Nada / No podría": 64, "Otro": 60, "Trabajar más / horas extra": 28, "Ahorrar dinero": 12, "Viajar / Sacar visa": 16, "Pedir permiso o vacaciones": 0, "Vender algo / Pedir préstamo": 0, "Participar en sorteos/concursos": 4}, "Mujer|26 - 35": {"Nada / No podría": 52, "Otro": 64, "Trabajar más / horas extra": 16, "Ahorrar dinero": 20, "Viajar / Sacar visa": 8, "Pedir permiso o vacaciones": 4, "Vender algo / Pedir préstamo": 8, "Participar en sorteos/concursos": 8}, "Mujer|36 - 45": {"Nada / No podría": 76, "Otro": 20, "Trabajar más / horas extra": 4, "Ahorrar dinero": 20, "Viajar / Sacar visa": 12, "Pedir permiso o vacaciones": 16, "Vender algo / Pedir préstamo": 16, "Participar en sorteos/concursos": 12}, "Mujer|46 - 55": {"Nada / No podría": 12, "Otro": 8, "Trabajar más / horas extra": 0, "Ahorrar dinero": 0, "Viajar / Sacar visa": 0, "Pedir permiso o vacaciones": 0, "Vender algo / Pedir préstamo": 8, "Participar en sorteos/concursos": 4}, "Mujer|55 - 65": {"Nada / No podría": 12, "Otro": 8, "Trabajar más / horas extra": 0, "Ahorrar dinero": 0, "Viajar / Sacar visa": 0, "Pedir permiso o vacaciones": 0, "Vender algo / Pedir préstamo": 0, "Participar en sorteos/concursos": 0}, "Mujer|all": {"Nada / No podría": 216, "Otro": 160, "Trabajar más / horas extra": 48, "Ahorrar dinero": 52, "Viajar / Sacar visa": 36, "Pedir permiso o vacaciones": 20, "Vender algo / Pedir préstamo": 32, "Participar en sorteos/concursos": 28}, "all|18 - 25": {"Nada / No podría": 104, "Otro": 76, "Trabajar más / horas extra": 40, "Ahorrar dinero": 20, "Viajar / Sacar visa": 16, "Pedir permiso o vacaciones": 8, "Vender algo / Pedir préstamo": 0, "Participar en sorteos/concursos": 8}, "all|26 - 35": {"Nada / No podría": 100, "Otro": 116, "Trabajar más / horas extra": 36, "Ahorrar dinero": 28, "Viajar / Sacar visa": 16, "Pedir permiso o vacaciones": 12, "Vender algo / Pedir préstamo": 20, "Participar en sorteos/concursos": 12}, "all|36 - 45": {"Nada / No podría": 116, "Otro": 44, "Trabajar más / horas extra": 24, "Ahorrar dinero": 20, "Viajar / Sacar visa": 24, "Pedir permiso o vacaciones": 32, "Vender algo / Pedir préstamo": 20, "Participar en sorteos/concursos": 16}, "all|46 - 55": {"Nada / No podría": 20, "Otro": 8, "Trabajar más / horas extra": 0, "Ahorrar dinero": 0, "Viajar / Sacar visa": 0, "Pedir permiso o vacaciones": 0, "Vender algo / Pedir préstamo": 8, "Participar en sorteos/concursos": 4}, "all|55 - 65": {"Nada / No podría": 12, "Otro": 24, "Trabajar más / horas extra": 0, "Ahorrar dinero": 0, "Viajar / Sacar visa": 0, "Pedir permiso o vacaciones": 0, "Vender algo / Pedir préstamo": 0, "Participar en sorteos/concursos": 0}, "all|all": {"Nada / No podría": 352, "Otro": 268, "Trabajar más / horas extra": 100, "Ahorrar dinero": 68, "Viajar / Sacar visa": 56, "Pedir permiso o vacaciones": 52, "Vender algo / Pedir préstamo": 48, "Participar en sorteos/concursos": 40}}}, "tressedes": {"text": "¿Qué opina de que el Mundial 2026 se juegue en tres países sede?", "labels": ["Es una buena idea", "Me gusta, pero prefiero una sola sede", "Me es indiferente", "Le quita parte de la esencia al Mundial"], "data": {"Hombre|18 - 25": {"Es una buena idea": 36, "Me gusta, pero prefiero una sola sede": 24, "Me es indiferente": 16, "Le quita parte de la esencia al Mundial": 12}, "Hombre|26 - 35": {"Es una buena idea": 68, "Me gusta, pero prefiero una sola sede": 44, "Me es indiferente": 24, "Le quita parte de la esencia al Mundial": 24}, "Hombre|36 - 45": {"Es una buena idea": 28, "Me gusta, pero prefiero una sola sede": 44, "Me es indiferente": 32, "Le quita parte de la esencia al Mundial": 16}, "Hombre|46 - 55": {"Es una buena idea": 4, "Me gusta, pero prefiero una sola sede": 0, "Me es indiferente": 4, "Le quita parte de la esencia al Mundial": 0}, "Hombre|55 - 65": {"Es una buena idea": 0, "Me gusta, pero prefiero una sola sede": 16, "Me es indiferente": 0, "Le quita parte de la esencia al Mundial": 0}, "Hombre|all": {"Es una buena idea": 136, "Me gusta, pero prefiero una sola sede": 128, "Me es indiferente": 76, "Le quita parte de la esencia al Mundial": 52}, "Mujer|18 - 25": {"Es una buena idea": 80, "Me gusta, pero prefiero una sola sede": 72, "Me es indiferente": 16, "Le quita parte de la esencia al Mundial": 16}, "Mujer|26 - 35": {"Es una buena idea": 108, "Me gusta, pero prefiero una sola sede": 32, "Me es indiferente": 28, "Le quita parte de la esencia al Mundial": 12}, "Mujer|36 - 45": {"Es una buena idea": 68, "Me gusta, pero prefiero una sola sede": 52, "Me es indiferente": 32, "Le quita parte de la esencia al Mundial": 24}, "Mujer|46 - 55": {"Es una buena idea": 8, "Me gusta, pero prefiero una sola sede": 12, "Me es indiferente": 0, "Le quita parte de la esencia al Mundial": 12}, "Mujer|55 - 65": {"Es una buena idea": 0, "Me gusta, pero prefiero una sola sede": 8, "Me es indiferente": 4, "Le quita parte de la esencia al Mundial": 8}, "Mujer|all": {"Es una buena idea": 264, "Me gusta, pero prefiero una sola sede": 176, "Me es indiferente": 80, "Le quita parte de la esencia al Mundial": 72}, "all|18 - 25": {"Es una buena idea": 116, "Me gusta, pero prefiero una sola sede": 96, "Me es indiferente": 32, "Le quita parte de la esencia al Mundial": 28}, "all|26 - 35": {"Es una buena idea": 176, "Me gusta, pero prefiero una sola sede": 76, "Me es indiferente": 52, "Le quita parte de la esencia al Mundial": 36}, "all|36 - 45": {"Es una buena idea": 96, "Me gusta, pero prefiero una sola sede": 96, "Me es indiferente": 64, "Le quita parte de la esencia al Mundial": 40}, "all|46 - 55": {"Es una buena idea": 12, "Me gusta, pero prefiero una sola sede": 12, "Me es indiferente": 4, "Le quita parte de la esencia al Mundial": 12}, "all|55 - 65": {"Es una buena idea": 0, "Me gusta, pero prefiero una sola sede": 24, "Me es indiferente": 4, "Le quita parte de la esencia al Mundial": 8}, "all|all": {"Es una buena idea": 400, "Me gusta, pero prefiero una sola sede": 304, "Me es indiferente": 156, "Le quita parte de la esencia al Mundial": 124}}}, "favorita": {"text": "¿Cuál es su selección favorita para ser campeona del mundo?", "labels": ["Otro", "Argentina", "Portugal", "Brasil", "España", "Francia", "Honduras", "México", "Alemania"], "data": {"Hombre|18 - 25": {"Otro": 32, "Argentina": 12, "Portugal": 16, "Brasil": 8, "España": 0, "Francia": 12, "Honduras": 4, "México": 0, "Alemania": 0}, "Hombre|26 - 35": {"Otro": 24, "Argentina": 32, "Portugal": 36, "Brasil": 12, "España": 16, "Francia": 24, "Honduras": 4, "México": 8, "Alemania": 4}, "Hombre|36 - 45": {"Otro": 16, "Argentina": 4, "Portugal": 44, "Brasil": 8, "España": 20, "Francia": 20, "Honduras": 0, "México": 0, "Alemania": 8}, "Hombre|46 - 55": {"Otro": 4, "Argentina": 0, "Portugal": 4, "Brasil": 0, "España": 0, "Francia": 0, "Honduras": 0, "México": 0, "Alemania": 0}, "Hombre|55 - 65": {"Otro": 0, "Argentina": 4, "Portugal": 0, "Brasil": 8, "España": 0, "Francia": 0, "Honduras": 0, "México": 0, "Alemania": 4}, "Hombre|all": {"Otro": 76, "Argentina": 52, "Portugal": 100, "Brasil": 36, "España": 36, "Francia": 56, "Honduras": 8, "México": 8, "Alemania": 16}, "Mujer|18 - 25": {"Otro": 48, "Argentina": 60, "Portugal": 20, "Brasil": 20, "España": 12, "Francia": 12, "Honduras": 12, "México": 0, "Alemania": 0}, "Mujer|26 - 35": {"Otro": 40, "Argentina": 48, "Portugal": 8, "Brasil": 16, "España": 28, "Francia": 8, "Honduras": 16, "México": 16, "Alemania": 0}, "Mujer|36 - 45": {"Otro": 32, "Argentina": 32, "Portugal": 24, "Brasil": 40, "España": 12, "Francia": 4, "Honduras": 24, "México": 4, "Alemania": 4}, "Mujer|46 - 55": {"Otro": 8, "Argentina": 8, "Portugal": 0, "Brasil": 8, "España": 4, "Francia": 0, "Honduras": 0, "México": 0, "Alemania": 4}, "Mujer|55 - 65": {"Otro": 4, "Argentina": 0, "Portugal": 0, "Brasil": 8, "España": 8, "Francia": 0, "Honduras": 0, "México": 0, "Alemania": 0}, "Mujer|all": {"Otro": 132, "Argentina": 148, "Portugal": 52, "Brasil": 92, "España": 64, "Francia": 24, "Honduras": 52, "México": 20, "Alemania": 8}, "all|18 - 25": {"Otro": 80, "Argentina": 72, "Portugal": 36, "Brasil": 28, "España": 12, "Francia": 24, "Honduras": 16, "México": 0, "Alemania": 0}, "all|26 - 35": {"Otro": 64, "Argentina": 80, "Portugal": 44, "Brasil": 28, "España": 44, "Francia": 32, "Honduras": 20, "México": 24, "Alemania": 4}, "all|36 - 45": {"Otro": 48, "Argentina": 36, "Portugal": 68, "Brasil": 48, "España": 32, "Francia": 24, "Honduras": 24, "México": 4, "Alemania": 12}, "all|46 - 55": {"Otro": 12, "Argentina": 8, "Portugal": 4, "Brasil": 8, "España": 4, "Francia": 0, "Honduras": 0, "México": 0, "Alemania": 4}, "all|55 - 65": {"Otro": 4, "Argentina": 4, "Portugal": 0, "Brasil": 16, "España": 8, "Francia": 0, "Honduras": 0, "México": 0, "Alemania": 4}, "all|all": {"Otro": 208, "Argentina": 200, "Portugal": 152, "Brasil": 128, "España": 100, "Francia": 80, "Honduras": 60, "México": 28, "Alemania": 24}}}}}, "finanzas": {"title": "Finanzas (El Catorceavo) y Perspectiva Educativa", "questions": {"destino": {"text": "¿Qué destino principal tendrá su catorceavo este año?", "labels": ["Pago de deudas", "Gastos del hogar", "Ahorro", "Compras personales", "Vacaciones o recreación", "Educación", "Otro"], "data": {"Hombre|18 - 25": {"Pago de deudas": 28, "Gastos del hogar": 20, "Ahorro": 36, "Compras personales": 0, "Vacaciones o recreación": 4, "Educación": 0, "Otro": 0}, "Hombre|26 - 35": {"Pago de deudas": 64, "Gastos del hogar": 44, "Ahorro": 24, "Compras personales": 16, "Vacaciones o recreación": 8, "Educación": 0, "Otro": 4}, "Hombre|36 - 45": {"Pago de deudas": 72, "Gastos del hogar": 20, "Ahorro": 16, "Compras personales": 0, "Vacaciones o recreación": 0, "Educación": 8, "Otro": 4}, "Hombre|46 - 55": {"Pago de deudas": 4, "Gastos del hogar": 4, "Ahorro": 0, "Compras personales": 0, "Vacaciones o recreación": 0, "Educación": 0, "Otro": 0}, "Hombre|55 - 65": {"Pago de deudas": 4, "Gastos del hogar": 8, "Ahorro": 4, "Compras personales": 0, "Vacaciones o recreación": 0, "Educación": 0, "Otro": 0}, "Hombre|all": {"Pago de deudas": 172, "Gastos del hogar": 96, "Ahorro": 80, "Compras personales": 16, "Vacaciones o recreación": 12, "Educación": 8, "Otro": 8}, "Mujer|18 - 25": {"Pago de deudas": 88, "Gastos del hogar": 40, "Ahorro": 28, "Compras personales": 16, "Vacaciones o recreación": 0, "Educación": 8, "Otro": 4}, "Mujer|26 - 35": {"Pago de deudas": 100, "Gastos del hogar": 36, "Ahorro": 24, "Compras personales": 12, "Vacaciones o recreación": 8, "Educación": 0, "Otro": 0}, "Mujer|36 - 45": {"Pago de deudas": 88, "Gastos del hogar": 56, "Ahorro": 12, "Compras personales": 8, "Vacaciones o recreación": 0, "Educación": 8, "Otro": 4}, "Mujer|46 - 55": {"Pago de deudas": 16, "Gastos del hogar": 8, "Ahorro": 0, "Compras personales": 0, "Vacaciones o recreación": 4, "Educación": 4, "Otro": 0}, "Mujer|55 - 65": {"Pago de deudas": 12, "Gastos del hogar": 0, "Ahorro": 4, "Compras personales": 0, "Vacaciones o recreación": 4, "Educación": 0, "Otro": 0}, "Mujer|all": {"Pago de deudas": 304, "Gastos del hogar": 140, "Ahorro": 68, "Compras personales": 36, "Vacaciones o recreación": 16, "Educación": 20, "Otro": 8}, "all|18 - 25": {"Pago de deudas": 116, "Gastos del hogar": 60, "Ahorro": 64, "Compras personales": 16, "Vacaciones o recreación": 4, "Educación": 8, "Otro": 4}, "all|26 - 35": {"Pago de deudas": 164, "Gastos del hogar": 80, "Ahorro": 48, "Compras personales": 28, "Vacaciones o recreación": 16, "Educación": 0, "Otro": 4}, "all|36 - 45": {"Pago de deudas": 160, "Gastos del hogar": 76, "Ahorro": 28, "Compras personales": 8, "Vacaciones o recreación": 0, "Educación": 16, "Otro": 8}, "all|46 - 55": {"Pago de deudas": 20, "Gastos del hogar": 12, "Ahorro": 0, "Compras personales": 0, "Vacaciones o recreación": 4, "Educación": 4, "Otro": 0}, "all|55 - 65": {"Pago de deudas": 16, "Gastos del hogar": 8, "Ahorro": 8, "Compras personales": 0, "Vacaciones o recreación": 4, "Educación": 0, "Otro": 0}, "all|all": {"Pago de deudas": 476, "Gastos del hogar": 236, "Ahorro": 148, "Compras personales": 52, "Vacaciones o recreación": 28, "Educación": 28, "Otro": 16}}}, "sinreceibir": {"text": "Si este año no recibiera el catorceavo, ¿qué pasaría con su economía personal?", "labels": ["Deudas o compromisos", "Gastos del hogar", "Ahorro o proyectos personales", "Educación", "No tendría un impacto importante"], "data": {"Hombre|18 - 25": {"Deudas o compromisos": 20, "Gastos del hogar": 24, "Ahorro o proyectos personales": 28, "Educación": 8, "No tendría un impacto importante": 8}, "Hombre|26 - 35": {"Deudas o compromisos": 64, "Gastos del hogar": 40, "Ahorro o proyectos personales": 32, "Educación": 20, "No tendría un impacto importante": 4}, "Hombre|36 - 45": {"Deudas o compromisos": 60, "Gastos del hogar": 24, "Ahorro o proyectos personales": 24, "Educación": 0, "No tendría un impacto importante": 12}, "Hombre|46 - 55": {"Deudas o compromisos": 8, "Gastos del hogar": 0, "Ahorro o proyectos personales": 0, "Educación": 0, "No tendría un impacto importante": 0}, "Hombre|55 - 65": {"Deudas o compromisos": 8, "Gastos del hogar": 4, "Ahorro o proyectos personales": 4, "Educación": 0, "No tendría un impacto importante": 0}, "Hombre|all": {"Deudas o compromisos": 160, "Gastos del hogar": 92, "Ahorro o proyectos personales": 88, "Educación": 28, "No tendría un impacto importante": 24}, "Mujer|18 - 25": {"Deudas o compromisos": 92, "Gastos del hogar": 16, "Ahorro o proyectos personales": 36, "Educación": 24, "No tendría un impacto importante": 16}, "Mujer|26 - 35": {"Deudas o compromisos": 116, "Gastos del hogar": 28, "Ahorro o proyectos personales": 32, "Educación": 0, "No tendría un impacto importante": 4}, "Mujer|36 - 45": {"Deudas o compromisos": 80, "Gastos del hogar": 48, "Ahorro o proyectos personales": 20, "Educación": 20, "No tendría un impacto importante": 8}, "Mujer|46 - 55": {"Deudas o compromisos": 20, "Gastos del hogar": 4, "Ahorro o proyectos personales": 0, "Educación": 4, "No tendría un impacto importante": 4}, "Mujer|55 - 65": {"Deudas o compromisos": 12, "Gastos del hogar": 0, "Ahorro o proyectos personales": 8, "Educación": 0, "No tendría un impacto importante": 0}, "Mujer|all": {"Deudas o compromisos": 320, "Gastos del hogar": 96, "Ahorro o proyectos personales": 96, "Educación": 48, "No tendría un impacto importante": 32}, "all|18 - 25": {"Deudas o compromisos": 112, "Gastos del hogar": 40, "Ahorro o proyectos personales": 64, "Educación": 32, "No tendría un impacto importante": 24}, "all|26 - 35": {"Deudas o compromisos": 180, "Gastos del hogar": 68, "Ahorro o proyectos personales": 64, "Educación": 20, "No tendría un impacto importante": 8}, "all|36 - 45": {"Deudas o compromisos": 140, "Gastos del hogar": 72, "Ahorro o proyectos personales": 44, "Educación": 20, "No tendría un impacto importante": 20}, "all|46 - 55": {"Deudas o compromisos": 28, "Gastos del hogar": 4, "Ahorro o proyectos personales": 0, "Educación": 4, "No tendría un impacto importante": 4}, "all|55 - 65": {"Deudas o compromisos": 20, "Gastos del hogar": 4, "Ahorro o proyectos personales": 12, "Educación": 0, "No tendría un impacto importante": 0}, "all|all": {"Deudas o compromisos": 480, "Gastos del hogar": 188, "Ahorro o proyectos personales": 184, "Educación": 76, "No tendría un impacto importante": 56}}}, "dificil": {"text": "¿Qué cree que es lo más difícil de ser estudiante hoy en día?", "labels": ["Costear los estudios", "Mantenerse motivado", "Conseguir oportunidades futuras", "Las distracciones (redes, celular, etc.)", "Administrar el tiempo"], "data": {"Hombre|18 - 25": {"Costear los estudios": 16, "Mantenerse motivado": 24, "Conseguir oportunidades futuras": 20, "Las distracciones (redes, celular, etc.)": 12, "Administrar el tiempo": 16}, "Hombre|26 - 35": {"Costear los estudios": 80, "Mantenerse motivado": 40, "Conseguir oportunidades futuras": 16, "Las distracciones (redes, celular, etc.)": 16, "Administrar el tiempo": 8}, "Hombre|36 - 45": {"Costear los estudios": 52, "Mantenerse motivado": 16, "Conseguir oportunidades futuras": 20, "Las distracciones (redes, celular, etc.)": 32, "Administrar el tiempo": 0}, "Hombre|46 - 55": {"Costear los estudios": 8, "Mantenerse motivado": 0, "Conseguir oportunidades futuras": 0, "Las distracciones (redes, celular, etc.)": 0, "Administrar el tiempo": 0}, "Hombre|55 - 65": {"Costear los estudios": 4, "Mantenerse motivado": 0, "Conseguir oportunidades futuras": 12, "Las distracciones (redes, celular, etc.)": 0, "Administrar el tiempo": 0}, "Hombre|all": {"Costear los estudios": 160, "Mantenerse motivado": 80, "Conseguir oportunidades futuras": 68, "Las distracciones (redes, celular, etc.)": 60, "Administrar el tiempo": 24}, "Mujer|18 - 25": {"Costear los estudios": 88, "Mantenerse motivado": 32, "Conseguir oportunidades futuras": 40, "Las distracciones (redes, celular, etc.)": 20, "Administrar el tiempo": 4}, "Mujer|26 - 35": {"Costear los estudios": 96, "Mantenerse motivado": 28, "Conseguir oportunidades futuras": 24, "Las distracciones (redes, celular, etc.)": 20, "Administrar el tiempo": 12}, "Mujer|36 - 45": {"Costear los estudios": 56, "Mantenerse motivado": 40, "Conseguir oportunidades futuras": 32, "Las distracciones (redes, celular, etc.)": 44, "Administrar el tiempo": 4}, "Mujer|46 - 55": {"Costear los estudios": 4, "Mantenerse motivado": 8, "Conseguir oportunidades futuras": 8, "Las distracciones (redes, celular, etc.)": 8, "Administrar el tiempo": 4}, "Mujer|55 - 65": {"Costear los estudios": 4, "Mantenerse motivado": 0, "Conseguir oportunidades futuras": 8, "Las distracciones (redes, celular, etc.)": 8, "Administrar el tiempo": 0}, "Mujer|all": {"Costear los estudios": 248, "Mantenerse motivado": 108, "Conseguir oportunidades futuras": 112, "Las distracciones (redes, celular, etc.)": 100, "Administrar el tiempo": 24}, "all|18 - 25": {"Costear los estudios": 104, "Mantenerse motivado": 56, "Conseguir oportunidades futuras": 60, "Las distracciones (redes, celular, etc.)": 32, "Administrar el tiempo": 20}, "all|26 - 35": {"Costear los estudios": 176, "Mantenerse motivado": 68, "Conseguir oportunidades futuras": 40, "Las distracciones (redes, celular, etc.)": 36, "Administrar el tiempo": 20}, "all|36 - 45": {"Costear los estudios": 108, "Mantenerse motivado": 56, "Conseguir oportunidades futuras": 52, "Las distracciones (redes, celular, etc.)": 76, "Administrar el tiempo": 4}, "all|46 - 55": {"Costear los estudios": 12, "Mantenerse motivado": 8, "Conseguir oportunidades futuras": 8, "Las distracciones (redes, celular, etc.)": 8, "Administrar el tiempo": 4}, "all|55 - 65": {"Costear los estudios": 8, "Mantenerse motivado": 0, "Conseguir oportunidades futuras": 20, "Las distracciones (redes, celular, etc.)": 8, "Administrar el tiempo": 0}, "all|all": {"Costear los estudios": 408, "Mantenerse motivado": 188, "Conseguir oportunidades futuras": 180, "Las distracciones (redes, celular, etc.)": 160, "Administrar el tiempo": 48}}}, "mejorar": {"text": "Si pudiera mejorar una sola cosa de la educación en Honduras, ¿qué sería?", "labels": ["Calidad educativa", "Oportunidades laborales posteriores", "Acceso a tecnología", "Costos educativos", "Infraestructura", "Ninguna"], "data": {"Hombre|18 - 25": {"Calidad educativa": 44, "Oportunidades laborales posteriores": 20, "Acceso a tecnología": 4, "Costos educativos": 8, "Infraestructura": 8, "Ninguna": 4}, "Hombre|26 - 35": {"Calidad educativa": 48, "Oportunidades laborales posteriores": 68, "Acceso a tecnología": 16, "Costos educativos": 12, "Infraestructura": 16, "Ninguna": 0}, "Hombre|36 - 45": {"Calidad educativa": 52, "Oportunidades laborales posteriores": 48, "Acceso a tecnología": 20, "Costos educativos": 0, "Infraestructura": 0, "Ninguna": 0}, "Hombre|46 - 55": {"Calidad educativa": 0, "Oportunidades laborales posteriores": 8, "Acceso a tecnología": 0, "Costos educativos": 0, "Infraestructura": 0, "Ninguna": 0}, "Hombre|55 - 65": {"Calidad educativa": 12, "Oportunidades laborales posteriores": 4, "Acceso a tecnología": 0, "Costos educativos": 0, "Infraestructura": 0, "Ninguna": 0}, "Hombre|all": {"Calidad educativa": 156, "Oportunidades laborales posteriores": 148, "Acceso a tecnología": 40, "Costos educativos": 20, "Infraestructura": 24, "Ninguna": 4}, "Mujer|18 - 25": {"Calidad educativa": 72, "Oportunidades laborales posteriores": 76, "Acceso a tecnología": 8, "Costos educativos": 20, "Infraestructura": 8, "Ninguna": 0}, "Mujer|26 - 35": {"Calidad educativa": 56, "Oportunidades laborales posteriores": 88, "Acceso a tecnología": 20, "Costos educativos": 8, "Infraestructura": 4, "Ninguna": 4}, "Mujer|36 - 45": {"Calidad educativa": 92, "Oportunidades laborales posteriores": 60, "Acceso a tecnología": 8, "Costos educativos": 12, "Infraestructura": 4, "Ninguna": 0}, "Mujer|46 - 55": {"Calidad educativa": 12, "Oportunidades laborales posteriores": 16, "Acceso a tecnología": 4, "Costos educativos": 0, "Infraestructura": 0, "Ninguna": 0}, "Mujer|55 - 65": {"Calidad educativa": 8, "Oportunidades laborales posteriores": 8, "Acceso a tecnología": 0, "Costos educativos": 4, "Infraestructura": 0, "Ninguna": 0}, "Mujer|all": {"Calidad educativa": 240, "Oportunidades laborales posteriores": 248, "Acceso a tecnología": 40, "Costos educativos": 44, "Infraestructura": 16, "Ninguna": 4}, "all|18 - 25": {"Calidad educativa": 116, "Oportunidades laborales posteriores": 96, "Acceso a tecnología": 12, "Costos educativos": 28, "Infraestructura": 16, "Ninguna": 4}, "all|26 - 35": {"Calidad educativa": 104, "Oportunidades laborales posteriores": 156, "Acceso a tecnología": 36, "Costos educativos": 20, "Infraestructura": 20, "Ninguna": 4}, "all|36 - 45": {"Calidad educativa": 144, "Oportunidades laborales posteriores": 108, "Acceso a tecnología": 28, "Costos educativos": 12, "Infraestructura": 4, "Ninguna": 0}, "all|46 - 55": {"Calidad educativa": 12, "Oportunidades laborales posteriores": 24, "Acceso a tecnología": 4, "Costos educativos": 0, "Infraestructura": 0, "Ninguna": 0}, "all|55 - 65": {"Calidad educativa": 20, "Oportunidades laborales posteriores": 12, "Acceso a tecnología": 0, "Costos educativos": 4, "Infraestructura": 0, "Ninguna": 0}, "all|all": {"Calidad educativa": 396, "Oportunidades laborales posteriores": 396, "Acceso a tecnología": 80, "Costos educativos": 64, "Infraestructura": 40, "Ninguna": 8}}}}}}};
+
+/* ============================================================
+   CONFIGURACIÓN DE TÓPICOS / TARJETAS
+   ============================================================ */
+const TOPICS_CONFIG = [
+  {
+    key: 'socio',
+    title: 'Datos Sociodemográficos y Económicos',
+    subtitle: 'Perfil, ingresos y ocupación de los encuestados',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  },
+  {
+    key: 'celular',
+    title: 'Uso del Celular y Hábitos Tecnológicos',
+    subtitle: 'Tiempo de pantalla, dependencia y ansiedad digital',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>`,
+  },
+  {
+    key: 'mundial',
+    title: 'Percepciones sobre el Mundial de Fútbol',
+    subtitle: 'Identidad, sacrificios y expectativas del Mundial 2026',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5 15 10l-1.2 3.6H9.2L8 10z"/><path d="M12 3v4.5M4.6 8.3l3.4 1.7M19.4 8.3l-3.4 1.7M6.5 18l2.7-4.4M17.5 18l-2.7-4.4M12 21v-3.5"/></svg>`,
+  },
+  {
+    key: 'finanzas',
+    title: 'Finanzas (El Catorceavo) y Perspectiva Educativa',
+    subtitle: 'Destino del catorceavo y retos de ser estudiante',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="5.5"/><circle cx="15.5" cy="9" r="3.2" stroke-dasharray="1 0"/><path d="M8 9.8v4.4M6.3 11h3.4"/></svg>`,
+  },
+];
+
+/* Paleta de azules (consistente en todos los gráficos) */
+const PALETTE = ['#1E40AF', '#3B82F6', '#60A5FA', '#0EA5E9', '#93C5FD', '#1D4ED8', '#0284C7', '#38BDF8', '#64748B', '#1E3A8A'];
+
+let activeCharts = {};   // canvasId -> Chart instance
+let currentTopic = null;
+
+if (typeof Chart !== 'undefined' && typeof ChartDataLabels !== 'undefined') {
+  Chart.register(ChartDataLabels);
+}
+
+/* ============================================================
+   RENDER: TARJETAS PRINCIPALES
+   ============================================================ */
+function renderCards() {
+  const grid = document.getElementById('cards-grid');
+  grid.innerHTML = TOPICS_CONFIG.map((t, i) => `
+    <button
+      class="card-hover text-left group relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-brand-deep via-brand-navy to-brand p-6 md:p-7 flex flex-col justify-between min-h-[190px] focus:outline-none focus:ring-2 focus:ring-brand-sky"
+      onclick="openModal('${t.key}')">
+      <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/5 group-hover:bg-white/10 transition"></div>
+      <div class="relative flex items-start justify-between">
+        <div class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-white">
+          <span class="w-6 h-6 block">${t.icon}</span>
+        </div>
+        <span class="font-display text-white/25 text-3xl font-extrabold">0${i + 1}</span>
+      </div>
+      <div class="relative mt-6">
+        <h3 class="font-display text-white text-lg md:text-xl font-bold leading-snug">${t.title}</h3>
+        <p class="text-blue-100/60 text-sm mt-1.5">${t.subtitle}</p>
+      </div>
+      <div class="relative mt-5 flex items-center gap-1.5 text-brand-sky text-sm font-semibold">
+        Ver resultados
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 group-hover:translate-x-1 transition"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </div>
+    </button>
+  `).join('');
+}
+
+/* ============================================================
+   MODAL: ABRIR / CERRAR
+   ============================================================ */
+function openModal(topicKey) {
+  currentTopic = topicKey;
+  const topic = SURVEY_DATA.topics[topicKey];
+  const cfg = TOPICS_CONFIG.find(t => t.key === topicKey);
+
+  document.getElementById('modal-title').textContent = topic.title;
+
+  // Poblar filtros (una sola vez por apertura, valores desde meta)
+  const generoSel = document.getElementById('filter-genero');
+  const edadSel = document.getElementById('filter-edad');
+  generoSel.innerHTML = '<option value="all">Género: Todos</option>' +
+    SURVEY_DATA.meta.genders.map(g => `<option value="${g}">Género: ${g === 'Hombre' ? 'Masculino' : g === 'Mujer' ? 'Femenino' : g}</option>`).join('');
+  edadSel.innerHTML = '<option value="all">Edad: Todas</option>' +
+    SURVEY_DATA.meta.ages.map(a => `<option value="${a}">Edad: ${a} años</option>`).join('');
+  generoSel.value = 'all';
+  edadSel.value = 'all';
+
+  // Construir tarjetas de preguntas
+  const qContainer = document.getElementById('modal-questions');
+  const qKeys = Object.keys(topic.questions);
+  qContainer.innerHTML = qKeys.map((qKey, idx) => `
+    <div class="chart-card bg-white rounded-2xl border border-slate-200 p-5">
+      <div class="flex items-start gap-2.5 mb-3">
+        <span class="shrink-0 w-6 h-6 rounded-full bg-blue-50 text-brand-navy text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+        <h4 class="font-display font-bold text-slate-800 text-sm md:text-[15px] leading-snug">${topic.questions[qKey].text}</h4>
+      </div>
+      <div class="relative h-80 md:h-96">
+        <canvas id="chart-${topicKey}-${qKey}"></canvas>
+        <div id="empty-${topicKey}-${qKey}" class="hidden absolute inset-0 flex items-center justify-center text-sm text-slate-400 font-medium">
+          Sin datos para este filtro
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  document.getElementById('modal-overlay').classList.add('flex');
+  document.body.style.overflow = 'hidden';
+
+  buildCharts(topicKey);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.add('hidden');
+  document.getElementById('modal-overlay').classList.remove('flex');
+  document.body.style.overflow = '';
+  Object.values(activeCharts).forEach(c => c.destroy());
+  activeCharts = {};
+  currentTopic = null;
+}
+
+document.getElementById('btn-back').addEventListener('click', closeModal);
+document.getElementById('modal-overlay').addEventListener('click', (e) => {
+  if (e.target.id === 'modal-overlay') closeModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && currentTopic) closeModal();
+});
+
+/* ============================================================
+   GRÁFICOS: CONSTRUCCIÓN Y ACTUALIZACIÓN
+   ============================================================ */
+function getFilterKey() {
+  const genero = document.getElementById('filter-genero').value;
+  const edad = document.getElementById('filter-edad').value;
+  return `${genero}|${edad}`;
+}
+
+function buildDataset(question) {
+  const key = getFilterKey();
+  const counts = question.data[key] || {};
+  const labels = question.labels;
+  const values = labels.map(l => counts[l] || 0);
+  const total = values.reduce((a, b) => a + b, 0);
+  return { labels, values, total };
+}
+
+function buildCharts(topicKey) {
+  const topic = SURVEY_DATA.topics[topicKey];
+  Object.keys(topic.questions).forEach((qKey, i) => {
+    const question = topic.questions[qKey];
+    const { labels, values, total } = buildDataset(question);
+    const canvasId = `chart-${topicKey}-${qKey}`;
+    const ctx = document.getElementById(canvasId);
+    const emptyEl = document.getElementById(`empty-${topicKey}-${qKey}`);
+
+    emptyEl.classList.toggle('hidden', total > 0);
+    ctx.style.visibility = total > 0 ? 'visible' : 'hidden';
+
+    const legendLabels = labels.map((l, idx) => {
+      const pct = total > 0 ? Math.round((values[idx] / total) * 100) : 0;
+      return `${l} (${pct}%)`;
+    });
+
+    const chart = new Chart(ctx, {
+      type: 'pie',
+      data: {
+        labels: legendLabels,
+        datasets: [{
+          data: values,
+          backgroundColor: labels.map((_, idx) => PALETTE[idx % PALETTE.length]),
+          borderColor: '#ffffff',
+          borderWidth: 2,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { bottom: 6 } },
+        animation: { duration: 450 },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              boxWidth: 13,
+              boxHeight: 13,
+              padding: 14,
+              font: { size: 13, family: 'Inter', weight: '600' },
+              color: '#1e293b',
+              usePointStyle: true,
+              pointStyle: 'circle',
+            }
+          },
+          tooltip: {
+            backgroundColor: '#1E40AF',
+            padding: 10,
+            callbacks: {
+              label: (item) => {
+                const val = item.raw;
+                const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                return ` ${val} respuestas (${pct}%)`;
+              }
+            }
+          },
+          datalabels: {
+            color: '#ffffff',
+            font: { size: 12, weight: '700', family: 'Inter' },
+            textStrokeColor: 'rgba(15,23,42,0.55)',
+            textStrokeWidth: 3,
+            formatter: (val) => {
+              const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+              return pct >= 6 ? `${pct}%` : '';
+            }
+          }
+        }
+      }
+    });
+
+    activeCharts[canvasId] = chart;
+  });
+
+  updateFilterCount(topicKey);
+}
+
+function updateAllCharts() {
+  if (!currentTopic) return;
+  const topic = SURVEY_DATA.topics[currentTopic];
+  Object.keys(topic.questions).forEach((qKey) => {
+    const question = topic.questions[qKey];
+    const { labels, values, total } = buildDataset(question);
+    const canvasId = `chart-${currentTopic}-${qKey}`;
+    const chart = activeCharts[canvasId];
+    const emptyEl = document.getElementById(`empty-${currentTopic}-${qKey}`);
+    const ctx = document.getElementById(canvasId);
+    if (!chart) return;
+
+    emptyEl.classList.toggle('hidden', total > 0);
+    ctx.style.visibility = total > 0 ? 'visible' : 'hidden';
+
+    const legendLabels = labels.map((l, idx) => {
+      const pct = total > 0 ? Math.round((values[idx] / total) * 100) : 0;
+      return `${l} (${pct}%)`;
+    });
+
+    chart.data.labels = legendLabels;
+    chart.data.datasets[0].data = values;
+    chart.update();
+  });
+
+  updateFilterCount(currentTopic);
+}
+
+function updateFilterCount(topicKey) {
+  const topic = SURVEY_DATA.topics[topicKey];
+  const firstQKey = Object.keys(topic.questions)[0];
+  const { total } = buildDataset(topic.questions[firstQKey]);
+  document.getElementById('filter-count').textContent = `${total} respuestas`;
+}
+
+document.getElementById('filter-genero').addEventListener('change', updateAllCharts);
+document.getElementById('filter-edad').addEventListener('change', updateAllCharts);
+
+/* ============================================================
+   INICIALIZACIÓN
+   ============================================================ */
+document.getElementById('total-encuestas').textContent = SURVEY_DATA.meta.total;
+renderCards();
+</script>
+</body>
+</html>
